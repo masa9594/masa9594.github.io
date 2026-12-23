@@ -81,6 +81,9 @@ input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
 .sw{display:inline-block;width:24px;height:24px;border-radius:6px;vertical-align:middle;margin-right:6px;border:1px solid var(--rule)}
 .item .row{border-bottom:1px solid var(--rule)}.item .adds{border-top:1px solid var(--rule)}.item .row+.adds{border-top:0}
 .pal.hist button{background:var(--paper);border:1.5px solid var(--main)}
+.pal button{position:relative}.cnt{position:absolute;top:-4px;right:-3px;min-width:22px;height:22px;border-radius:11px;padding:0 6px;background:var(--main);color:var(--on-main);font-size:12px;line-height:22px}
+.sub{margin:0;padding:10px 12px;font-size:14px;border-top:1px solid var(--main);border-bottom:1px solid var(--main);background:var(--cell);color:var(--main)}
+.item .n{flex:none;align-self:center;padding-left:12px;color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}.item:last-child{border-bottom:0}
 .pal small{display:block;font-size:12px;font-variant-numeric:tabular-nums}
 .adds{display:flex;gap:4px;padding:2px 8px;flex-wrap:wrap}
 .check{display:flex;gap:12px;align-items:center;padding:10px 12px;min-height:48px}
@@ -115,7 +118,7 @@ dialog::backdrop{background:rgba(10,18,40,.5)}dialog p{margin:0 0 18px}dialog di
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"><p></p><div><button class="btn sub" data-r="0">やめる</button><button class="btn" data-r="1"></button></div></dialog>
 <input type="file" id="fSeal" accept="image/*" hidden>
-<input type="file" id="fBack" accept=".json,application/json" hidden>
+<input type="file" id="fBack" hidden>
 <script>
 "use strict";
 const KEY = "seikyusho-app-v1", app = document.getElementById("app");
@@ -258,6 +261,7 @@ function list() {
 }
 
 function edit() {
+  const keep = $("#hist") ? scrollY : 0;
   const i = cur, seen = new Set(), cl = [];
   for (const x of [...db.inv].reverse()) if (x.id !== i.id && x.client.name && !seen.has(x.client.name)) { seen.add(x.client.name); cl.push(x); }
   app.innerHTML = `<header class="top"><button class="plain" data-a="list">一覧</button><h1>請求書を編集</h1></header>${warn()}
@@ -268,27 +272,30 @@ function edit() {
   <section class="sheet"><h2>現場</h2>
   ${db.sites.some(x => x.name.trim()) ? `<p class="hint">いつもの現場をタップすると、登録した内容が入ります。</p><div class="pal">${db.sites.map((x, n) => x.name.trim() ? `<button class="c${x.col}" data-site="${n}" aria-pressed="${!!i.site && i.site === x.name}">${esc(x.name)}</button>` : "").join("")}</div>` : ""}
   <div class="adds" style="border-bottom:1px solid var(--rule)"><button class="plain" data-a="site">現場パレットを編集</button></div>
-  ${field("jd", esc(dl(db.co)), "jobDate", i.jobDate, 'type="date"')}${field("pl", "会場", "place", i.place, 'placeholder="任意"')}${field("mo", esc(i.who), "model", i.model, 'placeholder="任意"')}
+  ${field("pl", "会場", "place", i.place, 'placeholder="任意"')}${field("mo", esc(i.who), "model", i.model, 'placeholder="任意"')}
   <p class="hint">入力した内容は請求書に載ります。お客様や出演者の名前を載せたくないときは、空欄にしてください。</p></section>
   <section class="sheet"><h2>請求内容</h2>
   ${field("sj", "件名", "subject", i.subject, 'placeholder="12月分 ○○代"')}${field("no", "請求番号", "no", i.no)}
   ${field("dt", "請求日", "date", i.date, 'type="date"')}${field("du", "支払期限", "due", i.due, 'type="date"')}
   <div class="row"><label for="md">金額入力</label><select id="md" data-k="mode">${opts([["ex","税抜で入力"],["in","税込で入力"]], i.mode)}</select></div></section>
   <section class="sheet"><h2>明細</h2>
-  ${i.items.map((x, n) => `<div class="item"><div class="head"><input data-k="items.${n}.name" value="${esc(x.name)}" placeholder="内容" aria-label="内容"><button class="plain danger" data-del="${n}" aria-label="この明細を削除">削除</button></div>
-  <div class="cells"><label><span>数量</span><input class="num" inputmode="decimal" data-k="items.${n}.qty" value="${esc(x.qty)}"></label><label><span>単位</span><input data-k="items.${n}.unit" value="${esc(x.unit)}" placeholder="式"></label><label><span>${x.disc ? "値引き額" : "単価（円）"}</span><input class="num" inputmode="decimal" data-k="items.${n}.price" value="${esc(x.price)}" placeholder="0"></label></div>
-  <div class="cells b"><label><span>税率</span><select data-k="items.${n}.rate">${opts([[10,"10%"],[8,"8% 軽減"],[0,"対象外"]], x.rate)}</select></label><div><span>金額</span><output data-amt="${n}"></output></div></div></div>`).join("")}
+  ${field("jd", esc(dl(db.co)), "jobDate", i.jobDate, 'type="date"')}
   <div id="hist"></div>
-  <p class="hint">パレットをタップすると明細に入ります。</p>
-  ${ptabs()}<div class="pal">${pal().items.map((m, n) => m.name.trim() ? `<button class="c${m.col}" data-menu="${n}">${esc(m.name)}${num(m.price) ? `<small>${yen(num(m.price))}</small>` : ""}</button>` : "").join("")}</div>
-  <div class="adds"><button class="plain" data-a="add">自由入力</button><button class="plain" data-a="menu">パレットを編集</button><button class="plain" data-a="disc">値引き</button></div></section>
+  <p class="hint">タップした内容が下に追加されます。いくつでも選べます。</p>
+  ${ptabs()}<div class="pal">${pal().items.map((m, n) => m.name.trim() ? `<button class="c${m.col}" data-menu="${n}">${esc(m.name)}${picked(m)}${num(m.price) ? `<small>${yen(num(m.price))}</small>` : ""}</button>` : "").join("")}</div>
+  <div class="adds"><button class="plain" data-a="add">自由入力</button><button class="plain" data-a="menu">パレットを編集</button><button class="plain" data-a="disc">値引き</button></div>
+  <h3 class="sub">請求する内容${i.items.filter(isUsed).length ? `（${i.items.filter(isUsed).length}件）` : ""}</h3>
+  ${i.items.map((x, n) => `<div class="item"><div class="head"><span class="n">${n + 1}</span><input data-k="items.${n}.name" value="${esc(x.name)}" placeholder="内容" aria-label="内容"><button class="plain danger" data-del="${n}" aria-label="この明細を削除">削除</button></div>
+  <div class="cells"><label><span>数量</span><input class="num" inputmode="decimal" data-k="items.${n}.qty" value="${esc(x.qty)}"></label><label><span>単位</span><input data-k="items.${n}.unit" value="${esc(x.unit)}" placeholder="式"></label><label><span>${x.disc ? "値引き額" : "単価（円）"}</span><input class="num" inputmode="decimal" data-k="items.${n}.price" value="${esc(x.price)}" placeholder="0"></label></div>
+  <div class="cells b"><label><span>税率</span><select data-k="items.${n}.rate">${opts([[10,"10%"],[8,"8% 軽減"],[0,"対象外"]], x.rate)}</select></label><div><span>金額</span><output data-amt="${n}"></output></div></div></div>`).join("")}</section>
   <section class="sheet"><h2>合計</h2><label class="check"><input type="checkbox" data-k="wh"${i.wh ? " checked" : ""}><span>源泉徴収税を差し引く（10.21%）</span></label><p class="hint">デザイン・原稿・講演・雑誌や広告の写真などの報酬を個人事業主が受け取る場合は、源泉徴収の対象です。ヘアメイクは、映画・舞台・テレビの仕事が対象です。迷ったら取引先に確認してください。</p><p class="hint">100万円を超える部分は20.42%です。税率が「対象外」の明細は除いて計算します。</p><dl class="calc" id="calc"></dl></section>
   <section class="sheet"><h2>備考</h2><div class="row" style="display:block"><textarea data-k="notes" aria-label="備考" placeholder="恐れ入りますが、振込手数料はご負担をお願いいたします。">${esc(i.notes)}</textarea></div></section>
   <div class="bar"><div><div class="sum"><small>ご請求金額</small><b id="tot"></b></div><button class="btn" style="flex:none" data-a="preview">PDFを確認</button></div></div>`;
-  hist(); totals();
+  hist(); totals(); scrollTo(0, keep);
 }
 /* 同じ請求先に前回請求した単価を、内容ごとに新しい順で集める */
 let histAll = false;
+const picked = m => { const c = cur.items.filter(q => isUsed(q) && key(q.name) === key(m.name)).length; return c ? `<b class="cnt" aria-label="${c}件追加済み">${c}</b>` : ""; };
 const key = s => s.normalize("NFKC").replace(/\s/g, "").toLowerCase();
 function past(mode) {
   const k = key(cur.client.name), out = new Map(); if (!k) return [];
@@ -298,7 +305,7 @@ function past(mode) {
 }
 function hist() {
   const h = $("#hist"); if (!h) return; const a = past(cur.mode);
-  const html = a.length ? `<p class="hint">「${esc(cur.client.name.trim())}」に前回請求した単価です。タップすると明細に入ります。</p><div class="pal hist">${a.slice(0, histAll ? a.length : 12).map((x, n) => `<button data-hist="${n}">${esc(x.name)}<small>${yen(num(x.price) * (x.disc ? -1 : 1))}</small></button>`).join("")}</div>${a.length > 12 && !histAll ? `<div class="adds"><button class="plain" data-a="histall">履歴をすべて表示</button></div>` : ""}`
+  const html = a.length ? `<p class="hint">「${esc(cur.client.name.trim())}」に前回請求した単価です。いくつでも選べます。</p><div class="pal hist">${a.slice(0, histAll ? a.length : 12).map((x, n) => `<button data-hist="${n}">${esc(x.name)}${picked(x)}<small>${yen(num(x.price) * (x.disc ? -1 : 1))}</small></button>`).join("")}</div>${a.length > 12 && !histAll ? `<div class="adds"><button class="plain" data-a="histall">履歴をすべて表示</button></div>` : ""}`
     : past().length ? `<p class="hint">この請求先の履歴は、「金額入力」を「${cur.mode === "in" ? "税抜" : "税込"}で入力」にすると表示されます。</p>` : "";
   /* 同じ内容なら描き直さない（宛名の入力直後のタップが消えるのを防ぐ） */
   if (h.dataset.v !== html) { h.innerHTML = html; h.dataset.v = html; }
@@ -355,7 +362,7 @@ function company() {
   <div class="row"><label for="c9">端数処理</label><select id="c9" data-k="round">${opts([["floor","切り捨て"],["round","四捨五入"],["ceil","切り上げ"]], c.round)}</select></div>
   <p class="hint">端数処理の変更は、次に作る請求書から反映されます。</p></section>
   <section class="sheet"><h2>パレット</h2><p class="hint">よく使う料金や現場を、自分用のボタンにできます。</p><div class="adds"><button class="plain" data-a="menu">料金パレット</button><button class="plain" data-a="site">現場パレット</button></div></section>
-  <section class="sheet"><h2>バックアップ</h2><p class="hint">入力した内容はこの端末のブラウザだけに保存され、外部には送信されません。履歴を消すと請求書も消えるため、ときどきファイルに書き出してください。</p><div class="adds"><button class="plain" data-a="export">書き出す</button><button class="plain" data-a="import">読み込む</button></div></section>
+  <section class="sheet"><h2>バックアップ</h2><p class="hint">入力した内容はこの端末のブラウザだけに保存され、外部には送信されません。履歴を消すと請求書も消えるため、ときどきファイルに書き出してください。iPhoneでは「書き出す」のあと「“ファイル”に保存」を選びます。</p><p class="hint">書き出したファイルは、開くと英数字や記号が並んで見えますが正常です。開かずに保管し、「読み込む」で選んでください。</p><div class="adds"><button class="plain" data-a="export">書き出す</button><button class="plain" data-a="import">読み込む</button></div></section>
   <div class="bar"><div><button class="btn" data-a="cosave">保存して一覧へ</button></div></div>`;
 }
 
@@ -390,26 +397,28 @@ async function draw(inv, co) {
   if (seal) { g.save(); g.globalCompositeOperation = "multiply"; const k = 52 / Math.max(seal.width, seal.height); g.drawImage(seal, E - 26 - seal.width * k / 2, st, seal.width * k, seal.height * k); g.restore(); r = Math.max(r, st + 62); }
   // 件名・金額
   l += 16; const DL = dl(co); font(9);
-  const LX = Math.min(110, Math.max(...["件名", inv.jobDate && DL, inv.place && "会場", inv.model && inv.who].filter(Boolean).map(t => g.measureText(t).width)) + 8);
+  const LX = Math.min(110, Math.max(...["件名", inv.place && "会場", inv.model && inv.who].filter(Boolean).map(t => g.measureText(t).width)) + 8);
   if (inv.subject) for (const [n, s] of wrap(inv.subject, 267 - LX, 10.5, 1).entries()) { if (!n) T("件名", PM, l, 9, {c: GR}); T(s, PM + LX, l, 10.5, {b: 1}); l += 15; }
-  for (const [a, b] of [[DL, jd(inv.jobDate)], ["会場", inv.place], [inv.who, inv.model && inv.model + (/様$/.test(inv.model) ? "" : " 様")]]) if (b && b.trim()) for (const [n, s] of wrap(b, 267 - LX, 9).entries()) { if (!n) T(a, PM, l, 9, {c: GR, max: LX - 5}); T(s, PM + LX, l, 9); l += 13; }
+  for (const [a, b] of [["会場", inv.place], [inv.who, inv.model && inv.model + (/様$/.test(inv.model) ? "" : " 様")]]) if (b && b.trim()) for (const [n, s] of wrap(b, 267 - LX, 9).entries()) { if (!n) T(a, PM, l, 9, {c: GR, max: LX - 5}); T(s, PM + LX, l, 9); l += 13; }
   l += 3; T("下記のとおりご請求申し上げます。", PM, l + 2, 9); l += 14;
   g.fillStyle = "#ebf3ef"; g.fillRect(PM, l, 275, 42); R(PM, l + 42, PM + 275, DEEP, 1.4);
   T("ご請求金額", PM + 10, l + 26, 10, {b: 1, c: DEEP}); T(yen(c.pay) + "-", PM + 265, l + 28, 20, {b: 1, a: "right", max: 185}); l += 58;
   if (inv.due) { T("お支払期限", PM, l, 9.5, {c: GR}); T(jd(inv.due), PM + 62, l, 10.5, {b: 1}); l += 14; }
   y = Math.max(l, r) + 12;
   // 明細
-  const NX = PM + 6;
-  const head = () => { g.fillStyle = DEEP; g.fillRect(PM, y, E - PM, 20); const o = {b: 1, c: "#fff"}; T("内容", NX, y + 13.5, 8.5, o); for (const [s, x] of [["数量", 352], ["単価", 440], ["税率", 484], [inv.mode === "in" ? "金額（税込）" : "金額（税抜）", E - 6]]) T(s, x, y + 13.5, 8.5, {...o, a: "right"}); T("単位", 358, y + 13.5, 8.5, o); y += 20; };
+  const day = sd(inv.jobDate); font(8.5); let dw = g.measureText(day).width; font(8.5, 1); dw = Math.max(dw, Math.min(64, g.measureText(DL).width));
+  const NX = day ? PM + 6 + dw + 12 : PM + 6; let first = true;
+  const head = () => { g.fillStyle = DEEP; g.fillRect(PM, y, E - PM, 20); const o = {b: 1, c: "#fff"}; if (day) T(DL, PM + 6, y + 13.5, 8.5, {...o, max: dw + 1}); T("内容", NX, y + 13.5, 8.5, o); for (const [s, x] of [["数量", 352], ["単価", 440], ["税率", 484], [inv.mode === "in" ? "金額（税込）" : "金額（税抜）", E - 6]]) T(s, x, y + 13.5, 8.5, {...o, a: "right"}); T("単位", 358, y + 13.5, 8.5, o); y += 20; };
   head();
   for (const i of inv.items.filter(isUsed)) {
     const w = wrap(i.name + (i.rate === 8 ? " ※" : ""), 308 - NX, 9), h = w.length * 12.5 + 9;
-    if (need(h)) head();
-    const b = y + 14; w.forEach((s, n) => T(s, NX, b + n * 12.5, 9));
+    if (y + h > PH - 50) { R(PM, y, E); need(h); head(); first = true; } else if (!first) R(NX - 4, y, E);
+    const b = y + 14; if (first && day) T(day, PM + 6, b, 8.5); first = false; w.forEach((s, n) => T(s, NX, b + n * 12.5, 9));
     T(num(i.qty).toLocaleString("ja-JP"), 352, b, 9, {a: "right", max: 36}); T(i.unit, 358, b, 9, {max: 26});
     T((num(i.price) * (i.disc ? -1 : 1)).toLocaleString("ja-JP"), 440, b, 9, {a: "right", max: 54}); T(i.rate ? i.rate + "%" : "対象外", 484, b, 9, {a: "right"});
-    T(lineAmt(i, inv.round).toLocaleString("ja-JP"), E - 6, b, 9, {a: "right", max: 62}); y += h; R(PM, y, E);
+    T(lineAmt(i, inv.round).toLocaleString("ja-JP"), E - 6, b, 9, {a: "right", max: 62}); y += h;
   }
+  R(PM, y, E);
   // 合計
   const L = lines(inv); need(L.length * 17 + 46); y += 8;
   if (c.used[8]) T("※は軽減税率（8%）対象です。", PM, y + 10, 8.5, {c: GR});
@@ -468,7 +477,7 @@ const hosted = !!(window.claude && window.claude.use);
 const canSend = (() => { try { return !hosted && !!navigator.canShare && navigator.canShare({files: [new File(["x"], "a.pdf", {type: "application/pdf"})]}); } catch { return false; } })();
 let dlNS; const dlReady = hosted ? window.claude.use("downloads").then(d => dlNS = d, () => dlNS = null) : null;
 async function saveFile(name, blob) {
-  if (!hosted) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return; }
+  if (!hosted) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return; }
   if (dlNS === undefined) { toast("保存の準備中です…"); await dlReady; }
   if (!dlNS) return toast("この画面では保存できません。ご自身のClaudeアカウントで開き直してください");
   try { await dlNS.save({filename: name, data: blob}); toast("保存しました"); }
@@ -516,7 +525,16 @@ const acts = {
   copy() { const n = newInv(), c = cleanInv(JSON.parse(JSON.stringify(cur))); Object.assign(c, {id: n.id, no: n.no, date: n.date, due: n.due, round: n.round, paid: false, jobDate: ""}); c.items.forEach(x => x.date = ""); db.inv.push(c); save(); toast("複製しました。内容を確認してください"); go("edit-" + c.id); },
   async remove() { const t = cur; if (await ask(`${t.no || "この請求書"}を削除します。元に戻せません。`, "削除する")) { db.inv = db.inv.filter(x => x.id !== t.id); save(); toast("削除しました"); go("list"); } },
   pdf() { if (preview && preview.blob) return saveFile(preview.name, preview.blob); },
-  export: () => saveFile(`請求書バックアップ_${ymd(new Date())}.json`, new Blob([JSON.stringify(db)], {type: "application/json"})),
+  async export() {
+    /* 日本語を \\uXXXX の英数字にしておき、どのアプリで開いても・保存し直しても文字化けで壊れないようにする */
+    const body = JSON.stringify(db).replace(/[^\x00-\x7f]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    const name = `seikyusho-backup-${ymd(new Date())}.json`, type = "application/json";
+    if (!hosted && matchMedia("(pointer:coarse)").matches) try {
+      const files = [new File([body], name, {type})];
+      if (navigator.canShare && navigator.canShare({files})) { await navigator.share({files}); return toast("書き出しました"); }
+    } catch (e) { if (e && e.name === "AbortError") return toast("書き出しをやめました"); }
+    return saveFile(name, new Blob([body], {type: hosted ? type : "application/octet-stream"}));
+  },
   import: () => $("#fBack").click(), seal: () => $("#fSeal").click(),
   unseal() { db.co.seal = ""; save(); company(); }
 };
@@ -542,9 +560,22 @@ $("#fSeal").addEventListener("change", async e => {
     db.co.seal = c.toDataURL("image/png"); save(); if (location.hash === "#company") company(); };
   rd1.readAsDataURL(f);
 });
+async function readBackup(f) {
+  const buf = await f.arrayBuffer(); let found = null;
+  for (const enc of ["utf-8", "utf-16le", "utf-16be", "shift_jis"]) try {
+    const t = new TextDecoder(enc, {fatal: true}).decode(buf), o = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    if (o && Array.isArray(o.inv)) { found = o; break; }
+  } catch {}
+  if (!found) throw "このアプリのバックアップファイルではないか、途中で切れています";
+  if ((JSON.stringify(found).match(/[縺繧繝]|ã[\u0080-\u00ff]/g) || []).length > 2) throw "文字化けした状態で保存されたファイルです。元のアプリで、もう一度「書き出す」からやり直してください";
+  return found;
+}
 $("#fBack").addEventListener("change", async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  let o; try { o = JSON.parse(await f.text()); if (!Array.isArray(o.inv)) throw 0; o = {co: o.co && cleanCo(o.co), inv: o.inv.map(cleanInv), pals: (o.pals || o.menu) && cleanPals(o.pals, o.menu), sites: o.sites && cleanSites(o.sites)}; } catch { return toast("このアプリのバックアップファイルではありません"); }
+  const el = e.target, f = el.files[0]; if (!f) return;
+  let o;
+  try { o = await readBackup(f); o = {co: o.co && cleanCo(o.co), inv: o.inv.map(cleanInv), pals: (o.pals || o.menu) && cleanPals(o.pals, o.menu), sites: o.sites && cleanSites(o.sites)}; }
+  catch (x) { ask(typeof x === "string" ? x : "ファイルを開けませんでした。“ファイル”アプリに保存し直してから、もう一度選んでください", "OK"); return; }
+  finally { el.value = ""; } /* iPhoneでは読み終わる前に消すと開けなくなることがある */
   if (!await ask(`請求書${o.inv.length}件を読み込みます。自分の情報・パレットと、同じ請求書は上書きされます。`, "読み込む")) return;
   const m = new Map(db.inv.map(i => [i.id, i])); o.inv.forEach(i => m.set(i.id, i)); db.inv = [...m.values()]; if (o.co) db.co = o.co; if (o.pals) { db.pals = o.pals; palIdx = 0; } if (o.sites) db.sites = o.sites;
   if (save()) toast("読み込みました"); go("list");
